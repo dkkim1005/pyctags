@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: pyctags
+Version: 0.1.0
+Summary: Python-based symbol search engine for C++ and CUDA
+Requires-Python: >=3.10
+License-File: LICENSE
+Requires-Dist: tree-sitter>=0.21.0
+Requires-Dist: tree-sitter-cuda>=0.21.0
+Provides-Extra: dev
+Requires-Dist: pytest>=7.0; extra == "dev"
+Dynamic: license-file
