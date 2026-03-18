@@ -88,6 +88,17 @@ def cmd_includers(args: argparse.Namespace) -> None:
             print(f"{r['filename']}:{r['lnum']}:{r['text']}")
 
 
+def cmd_find_header(args: argparse.Namespace) -> None:
+    db = _get_db()
+    results = db.find_header(args.header)
+    db.close()
+    if args.json:
+        json.dump(results, sys.stdout)
+    else:
+        for r in results:
+            print(r["filename"])
+
+
 def cmd_symbols(args: argparse.Namespace) -> None:
     db = _get_db()
     file_path = str(Path(args.file).resolve())
@@ -162,6 +173,12 @@ def main(argv: list[str] | None = None) -> None:
     p_inc.add_argument("header", help="Header file name")
     p_inc.add_argument("--json", action="store_true", help="Output JSON for Vim quickfix")
     p_inc.set_defaults(func=cmd_includers)
+
+    # find-header
+    p_fh = sub.add_parser("find-header", help="Resolve a header path to indexed files")
+    p_fh.add_argument("header", help="Header path from #include directive")
+    p_fh.add_argument("--json", action="store_true", help="Output JSON")
+    p_fh.set_defaults(func=cmd_find_header)
 
     # symbols
     p_sym = sub.add_parser("symbols", help="List symbols in a file")

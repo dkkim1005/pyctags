@@ -119,6 +119,29 @@ def test_underlying_type_roundtrip(tmp_db: Database):
     assert results[0]["underlying_type"] is None
 
 
+def test_find_header(tmp_db: Database):
+    tmp_db.upsert_file("/project/include/mylib/utils.h", 1000.0)
+    tmp_db.upsert_file("/project/src/utils.h", 1000.0)
+    tmp_db.upsert_file("/project/src/main.cpp", 1000.0)
+
+    # Basename match returns both .h files
+    results = tmp_db.find_header("utils.h")
+    assert len(results) == 2
+    assert all(r["cmd"] == "1" for r in results)
+    filenames = [r["filename"] for r in results]
+    assert "/project/include/mylib/utils.h" in filenames
+    assert "/project/src/utils.h" in filenames
+
+    # Path suffix match narrows results
+    results = tmp_db.find_header("mylib/utils.h")
+    assert len(results) == 1
+    assert results[0]["filename"] == "/project/include/mylib/utils.h"
+
+    # No match returns empty list
+    results = tmp_db.find_header("nonexistent.h")
+    assert results == []
+
+
 def test_underlying_type_in_file_symbols(tmp_db: Database):
     fid = tmp_db.upsert_file("/test/alias2.cpp", 1000.0)
     tmp_db.insert_symbols([

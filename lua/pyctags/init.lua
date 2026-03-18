@@ -186,8 +186,33 @@ local function tag_jump(word, entry)
   vim.cmd(entry.cmd)
 end
 
+--- Jump to a header file by include path
+---@param header string
+function M.jump_to_header(header)
+  local results, err = run_pyctags({ "find-header", header, "--json" })
+  if err or not results or #results == 0 then
+    vim.notify("pyctags: header not found: " .. header, vim.log.levels.WARN)
+    return
+  end
+  require("pyctags.picker").open(results, {
+    format = function(e)
+      return vim.fn.fnamemodify(e.filename, ":~:.")
+    end,
+    on_select = function(e)
+      tag_jump(header, e)
+    end,
+  })
+end
+
 --- Jump to definition of word under cursor, using picker for multiple matches
 function M.jump_to_definition()
+  local line = vim.api.nvim_get_current_line()
+  local header = line:match('^%s*#%s*include%s*[<"]([^>"]+)[>"]')
+  if header then
+    M.jump_to_header(header)
+    return
+  end
+
   local word = vim.fn.expand("<cword>")
   if word == "" then
     return
@@ -254,6 +279,10 @@ function M.setup(opts)
   vim.api.nvim_create_user_command("PycTagsIncluders", function(cmd)
     M.includers(cmd.args)
   end, { nargs = 1, desc = "Find files including a header" })
+
+  vim.api.nvim_create_user_command("PycTagsFindHeader", function(cmd)
+    M.jump_to_header(cmd.args)
+  end, { nargs = 1, desc = "Jump to a header file by include path" })
 
   vim.api.nvim_create_user_command("PycTagsSymbols", function(cmd)
     M.symbols(cmd.args)

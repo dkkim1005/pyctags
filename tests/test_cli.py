@@ -78,6 +78,21 @@ def test_cli_includers_json(indexed_project: Path):
     assert len(data) >= 1
 
 
+def test_cli_find_header_json(indexed_project: Path):
+    result = subprocess.run(
+        [sys.executable, "-m", "pyctags", "find-header", "sample_includes.h", "--json"],
+        capture_output=True,
+        text=True,
+        cwd=str(indexed_project),
+    )
+    assert result.returncode == 0
+    data = json.loads(result.stdout)
+    assert isinstance(data, list)
+    assert len(data) >= 1
+    assert data[0]["cmd"] == "1"
+    assert "sample_includes.h" in data[0]["filename"]
+
+
 def test_cli_lookup_not_found(indexed_project: Path):
     result = subprocess.run(
         [sys.executable, "-m", "pyctags", "lookup", "nonexistent_symbol_xyz", "--json"],

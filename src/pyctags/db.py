@@ -201,6 +201,14 @@ class Database:
             for row in rows
         ]
 
+    def find_header(self, header: str) -> list[dict]:
+        """Resolve a header include path to indexed file(s) by suffix match."""
+        rows = self.conn.execute(
+            "SELECT path FROM files WHERE path LIKE ? OR path = ? ORDER BY path",
+            (f"%/{header}", header),
+        ).fetchall()
+        return [{"filename": row["path"], "cmd": "1"} for row in rows]
+
     def resolve_auto_type(self, underlying_type: str, depth: int = 0) -> list[dict]:
         """Resolve an underlying_type encoding to the actual type definition symbols."""
         if depth > 5:
