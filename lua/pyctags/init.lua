@@ -4,32 +4,70 @@ M.config = {
   python = nil, -- auto-detected; set explicitly to override
 }
 
+local _resolved_python = nil
+
 --- Resolve the plugin directory (where install.sh and .venv live).
 ---@return string
-local function plugin_dir()
+function M.plugin_dir()
   local source = debug.getinfo(1, "S").source:sub(2) -- strip leading "@"
   -- source is <plugin>/lua/pyctags/init.lua → go up 3 levels
   return vim.fn.fnamemodify(source, ":h:h:h")
 end
 
---- Find the Python executable, preferring the bundled .venv.
+--- Check whether a given python executable can import pyctags.
+---@param python_path string
+---@return boolean
+local function can_import_pyctags(python_path)
+  local result = vim.system(
+    { python_path, "-c", "import pyctags" },
+    { text = true }
+  ):wait()
+  return result.code == 0
+end
+
+--- Find the Python executable, validating that it can import pyctags.
+--- Falls back to the bundled venv when the configured python cannot.
 ---@return string
-local function resolve_python()
+function M.resolve_python()
+  if _resolved_python then
+    return _resolved_python
+  end
+
+  -- Try user-configured python first
   if M.config.python then
-    return M.config.python
+    if can_import_pyctags(M.config.python) then
+      _resolved_python = M.config.python
+      return _resolved_python
+    end
+    vim.notify(
+      "pyctags: configured python '" .. M.config.python
+        .. "' cannot import pyctags, falling back to bundled venv",
+      vim.log.levels.WARN
+    )
   end
-  local venv_python = plugin_dir() .. "/.venv/bin/python"
-  if vim.fn.executable(venv_python) == 1 then
-    return venv_python
+
+  -- Try bundled venv
+  local venv_python = M.plugin_dir() .. "/.venv/bin/python"
+  if vim.fn.executable(venv_python) == 1 and can_import_pyctags(venv_python) then
+    _resolved_python = venv_python
+    return _resolved_python
   end
-  return "python3"
+
+  -- Last resort: configured python or system python3
+  _resolved_python = M.config.python or "python3"
+  return _resolved_python
+end
+
+--- Clear the cached resolved python (useful for health check re-evaluation).
+function M.reset_python_cache()
+  _resolved_python = nil
 end
 
 --- Run a pyctags CLI command and return decoded JSON or nil + error.
 ---@param args string[]
 ---@return any|nil, string|nil
 local function run_pyctags(args)
-  local python = resolve_python()
+  local python = M.resolve_python()
   local cmd = { python, "-m", "pyctags" }
   for _, a in ipairs(args) do
     cmd[#cmd + 1] = a
@@ -69,7 +107,7 @@ end
 --- Index the current project
 function M.index()
   vim.notify("pyctags: indexing...", vim.log.levels.INFO)
-  vim.system({ resolve_python(), "-m", "pyctags", "index" }, { text = true }, function(result)
+  vim.system({ M.resolve_python(), "-m", "pyctags", "index" }, { text = true }, function(result)
     vim.schedule(function()
       if result.code ~= 0 then
         vim.notify("pyctags: indexing failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
@@ -236,7 +274,7 @@ end
 
 --- Run install.sh to create/update the bundled venv
 function M.install()
-  local dir = plugin_dir()
+  local dir = M.plugin_dir()
   local script = dir .. "/install.sh"
   if vim.fn.filereadable(script) ~= 1 then
     vim.notify("pyctags: install.sh not found at " .. script, vim.log.levels.ERROR)
