@@ -53,7 +53,7 @@ def index_project(
     for fpath in source_files:
         abs_path = str(fpath.resolve())
         seen_paths.add(abs_path)
-        mtime = os.path.getmtime(fpath)
+        mtime = fpath.stat().st_mtime
 
         if not force:
             rec = existing.get(abs_path)
@@ -86,7 +86,7 @@ def index_project(
     conn = db.conn
     for i, fpath in enumerate(to_index, 1):
         abs_path = str(fpath.resolve())
-        mtime = os.path.getmtime(fpath)
+        mtime = fpath.stat().st_mtime
         content = fpath.read_bytes()
 
         # Delete old data for this file if it existed

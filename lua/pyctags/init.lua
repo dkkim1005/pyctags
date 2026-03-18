@@ -27,7 +27,7 @@ end
 
 --- Find the Python executable, validating that it can import pyctags.
 --- Falls back to the bundled venv when the configured python cannot.
----@return string
+---@return string?
 function M.resolve_python()
   if _resolved_python then
     return _resolved_python
@@ -41,8 +41,8 @@ function M.resolve_python()
     end
     vim.notify(
       "pyctags: configured python '" .. M.config.python
-        .. "' cannot import pyctags, falling back to bundled venv",
-      vim.log.levels.WARN
+        .. "' falling back to bundled venv",
+      vim.log.levels.INFO
     )
   end
 
@@ -53,8 +53,9 @@ function M.resolve_python()
     return _resolved_python
   end
 
-  -- Last resort: configured python or system python3
-  _resolved_python = M.config.python or "python3"
+  -- Last resort: system python3 (don't re-cache M.config.python — it already failed validation)
+  vim.notify("pyctags: no working python found, falling back to 'python3'", vim.log.levels.WARN)
+  _resolved_python = "python3"
   return _resolved_python
 end
 

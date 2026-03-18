@@ -19,7 +19,7 @@ local function compute_layout(count)
 end
 
 ---@param entries table[]
----@param opts { format: fun(entry): string, on_select: fun(entry) }
+---@param opts { format: fun(entry: table): string, on_select: fun(entry: table) }
 function M.open(entries, opts)
   if not entries or #entries == 0 then
     return
@@ -27,7 +27,10 @@ function M.open(entries, opts)
 
   -- Single entry: skip window, select directly
   if #entries == 1 then
-    opts.on_select(entries[1])
+    local ok, err = pcall(opts.on_select, entries[1])
+    if not ok then
+      vim.notify("pyctags: select callback error: " .. tostring(err), vim.log.levels.ERROR)
+    end
     return
   end
 
@@ -73,7 +76,10 @@ function M.open(entries, opts)
   local function select()
     local entry = entries[cursor]
     close()
-    opts.on_select(entry)
+    local ok, err = pcall(opts.on_select, entry)
+    if not ok then
+      vim.notify("pyctags: select callback error: " .. tostring(err), vim.log.levels.ERROR)
+    end
   end
 
   local function move(delta)
