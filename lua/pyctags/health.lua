@@ -32,8 +32,8 @@ M.check = function()
     if result.code == 0 then
       vim.health.ok("Configured python can import pyctags")
     else
-      vim.health.warn("Configured python '" .. pyctags.config.python
-        .. "' cannot import pyctags (will fall back to bundled venv)")
+      vim.health.info("Configured python '" .. pyctags.config.python
+        .. "' will fall back to bundled venv")
     end
   end
 
