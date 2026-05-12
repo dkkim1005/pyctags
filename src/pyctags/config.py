@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 DEFAULT_EXTENSIONS = frozenset(
-    [".cpp", ".cc", ".cxx", ".c", ".h", ".hpp", ".hxx", ".cu", ".cuh"]
+    [".cpp", ".cc", ".cxx", ".C", ".c", ".h", ".hpp", ".hxx", ".cu", ".cuh"]
 )
 DEFAULT_EXCLUDE = frozenset(["build", ".git", "third_party", "__pycache__", ".cache"])
 DB_NAME = ".pyctags.db"
