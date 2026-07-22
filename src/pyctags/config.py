@@ -89,6 +89,7 @@ def collect_source_files(
     """
     patterns = ignore_patterns or []
     ig_root = ignore_root or root
+    extension_suffixes = tuple(extensions)
     files: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
         # Prune excluded directories in-place
@@ -100,8 +101,8 @@ def collect_source_files(
                 if not is_ignored(Path(dirpath) / d, ig_root, patterns)
             ]
         for fname in filenames:
-            fpath = Path(dirpath) / fname
-            if any(fname.endswith(ext) for ext in extensions):
+            if fname.endswith(extension_suffixes):
+                fpath = Path(dirpath) / fname
                 if patterns and is_ignored(fpath, ig_root, patterns):
                     continue
                 files.append(fpath)

@@ -103,19 +103,21 @@ class Database:
         rows = self.conn.execute("SELECT id, path, mtime FROM files").fetchall()
         return [FileRecord(id=r["id"], path=r["path"], mtime=r["mtime"]) for r in rows]
 
-    def upsert_file(self, path: str, mtime: float) -> int:
+    def upsert_file(self, path: str, mtime: float, *, commit: bool = True) -> int:
         self.conn.execute(
             "INSERT INTO files (path, mtime) VALUES (?, ?) "
             "ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime",
             (path, mtime),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         row = self.conn.execute("SELECT id FROM files WHERE path = ?", (path,)).fetchone()
         return row[0]
 
-    def delete_file(self, file_id: int) -> None:
+    def delete_file(self, file_id: int, *, commit: bool = True) -> None:
         self.conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
     # --- Batch inserts ---
 

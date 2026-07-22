@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import tree_sitter_cuda as ts_cuda
@@ -29,6 +30,12 @@ def get_parser() -> Parser:
     if _parser is None:
         _parser = Parser(CUDA_LANGUAGE)
     return _parser
+
+
+@lru_cache(maxsize=None)
+def _get_query(source: str) -> Query:
+    """Compile each Tree-sitter query once for the lifetime of the process."""
+    return Query(CUDA_LANGUAGE, source)
 
 
 def _build_scope(node: Node) -> str | None:
@@ -100,7 +107,7 @@ def parse_file(
 
 
 def _extract_symbols(file_id: int, root: Node, content: bytes) -> list[Symbol]:
-    query = Query(CUDA_LANGUAGE, QUERY_DEFINITIONS)
+    query = _get_query(QUERY_DEFINITIONS)
     captures = QueryCursor(query).captures(root)
 
     symbols: list[Symbol] = []
@@ -174,7 +181,7 @@ def _extract_symbols(file_id: int, root: Node, content: bytes) -> list[Symbol]:
 
 def _annotate_return_types(symbols: list[Symbol], root: Node) -> None:
     """Annotate function symbols with their return types."""
-    query = Query(CUDA_LANGUAGE, QUERY_RETURN_TYPES)
+    query = _get_query(QUERY_RETURN_TYPES)
     captures = QueryCursor(query).captures(root)
 
     sym_lookup: dict[tuple[str, int], int] = {}
@@ -198,7 +205,7 @@ def _annotate_return_types(symbols: list[Symbol], root: Node) -> None:
 
 def _extract_variables(file_id: int, root: Node, content: bytes) -> list[Symbol]:
     """Extract variable declarations including auto-typed variables."""
-    query = Query(CUDA_LANGUAGE, QUERY_VARIABLES)
+    query = _get_query(QUERY_VARIABLES)
     captures = QueryCursor(query).captures(root)
 
     symbols: list[Symbol] = []
@@ -290,7 +297,7 @@ def _extract_variables(file_id: int, root: Node, content: bytes) -> list[Symbol]
 
 
 def _extract_calls(file_id: int, root: Node, content: bytes) -> list[CallRef]:
-    query = Query(CUDA_LANGUAGE, QUERY_CALLS)
+    query = _get_query(QUERY_CALLS)
     captures = QueryCursor(query).captures(root)
 
     calls: list[CallRef] = []
@@ -312,7 +319,7 @@ def _extract_calls(file_id: int, root: Node, content: bytes) -> list[CallRef]:
 
 
 def _extract_includes(file_id: int, root: Node, content: bytes) -> list[IncludeRef]:
-    query = Query(CUDA_LANGUAGE, QUERY_INCLUDES)
+    query = _get_query(QUERY_INCLUDES)
     captures = QueryCursor(query).captures(root)
 
     includes: list[IncludeRef] = []

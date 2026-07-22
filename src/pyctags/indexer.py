@@ -47,7 +47,7 @@ def index_project(
     existing = {rec.path: rec for rec in db.get_all_files()}
 
     # Determine which files need re-indexing
-    to_index: list[Path] = []
+    to_index: list[tuple[Path, str, float]] = []
     seen_paths: set[str] = set()
 
     for fpath in source_files:
@@ -60,61 +60,54 @@ def index_project(
             if rec and rec.mtime == mtime:
                 continue  # unchanged
 
-        to_index.append(fpath)
+        to_index.append((fpath, abs_path, mtime))
 
-    # Remove files that no longer exist on disk (scoped to search_dir if set)
-    deleted = 0
-    search_dir_prefix = str(search_dir) + os.sep if search_dir else None
-    for abs_path, rec in existing.items():
-        if search_dir_prefix and not (abs_path.startswith(search_dir_prefix) or abs_path == str(search_dir)):
-            continue  # outside scope — preserve
-        if abs_path not in seen_paths:
-            db.delete_file(rec.id)  # type: ignore[arg-type]
-            deleted += 1
-
-    if deleted:
-        print(f"Removed {deleted} deleted file(s)", file=sys.stderr)
-
-    if not to_index:
-        print(f"All {len(source_files)} files up to date", file=sys.stderr)
-        db.close()
-        return
-
-    print(f"Indexing {len(to_index)}/{len(source_files)} files...", file=sys.stderr)
-
-    # Index files within a single transaction
     conn = db.conn
-    for i, fpath in enumerate(to_index, 1):
-        abs_path = str(fpath.resolve())
-        mtime = fpath.stat().st_mtime
-        content = fpath.read_bytes()
+    try:
+        # Remove files that no longer exist on disk (scoped to search_dir if set).
+        deleted = 0
+        search_dir_prefix = str(search_dir) + os.sep if search_dir else None
+        for abs_path, rec in existing.items():
+            if search_dir_prefix and not (
+                abs_path.startswith(search_dir_prefix) or abs_path == str(search_dir)
+            ):
+                continue  # outside scope — preserve
+            if abs_path not in seen_paths:
+                db.delete_file(rec.id, commit=False)  # type: ignore[arg-type]
+                deleted += 1
 
-        # Delete old data for this file if it existed
-        old_rec = existing.get(abs_path)
-        if old_rec:
-            db.delete_file(old_rec.id)  # type: ignore[arg-type]
+        if deleted:
+            print(f"Removed {deleted} deleted file(s)", file=sys.stderr)
 
-        # Insert file record
-        file_id = db.upsert_file(abs_path, mtime)
+        if not to_index:
+            conn.commit()
+            print(f"All {len(source_files)} files up to date", file=sys.stderr)
+            return
 
-        # Parse and insert symbols/calls/includes
-        symbols, calls, includes = parse_file(file_id, content)
+        print(f"Indexing {len(to_index)}/{len(source_files)} files...", file=sys.stderr)
 
-        # Set file_id on all parsed objects (parser uses placeholder)
-        for s in symbols:
-            s.file_id = file_id
-        for c in calls:
-            c.caller_file_id = file_id
-        for inc in includes:
-            inc.file_id = file_id
+        # Keep the complete update atomic and avoid an fsync for every file.
+        for i, (fpath, abs_path, mtime) in enumerate(to_index, 1):
+            content = fpath.read_bytes()
 
-        db.insert_symbols(symbols)
-        db.insert_calls(calls)
-        db.insert_includes(includes)
+            old_rec = existing.get(abs_path)
+            if old_rec:
+                db.delete_file(old_rec.id, commit=False)  # type: ignore[arg-type]
+
+            file_id = db.upsert_file(abs_path, mtime, commit=False)
+            symbols, calls, includes = parse_file(file_id, content)
+
+            db.insert_symbols(symbols)
+            db.insert_calls(calls)
+            db.insert_includes(includes)
+
+            if i % 100 == 0 or i == len(to_index):
+                print(f"  [{i}/{len(to_index)}]", file=sys.stderr)
+
         conn.commit()
-
-        if i % 100 == 0 or i == len(to_index):
-            print(f"  [{i}/{len(to_index)}]", file=sys.stderr)
-
-    print("Done.", file=sys.stderr)
-    db.close()
+        print("Done.", file=sys.stderr)
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        db.close()

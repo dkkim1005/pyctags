@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
+import pyctags.parser as parser_module
+
 from pyctags.parser import parse_file
 
 
@@ -174,3 +178,15 @@ def test_function_signature(sample_cpp: bytes):
     assert len(free_func) >= 1
     assert free_func[0].signature is not None
     assert "int arg" in free_func[0].signature
+
+
+def test_queries_are_compiled_once(sample_cpp: bytes):
+    parser_module._get_query.cache_clear()
+    real_query = parser_module.Query
+
+    with patch.object(parser_module, "Query", wraps=real_query) as query_class:
+        parse_file(file_id=1, content=sample_cpp)
+        parse_file(file_id=2, content=sample_cpp)
+
+    assert query_class.call_count == 5
+    parser_module._get_query.cache_clear()
